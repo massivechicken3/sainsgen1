@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Sains Reborn – Barcode Generator</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh;font-family:monospace;
+    background:#1a1210;
+    background-image:
+      radial-gradient(ellipse at 20% 80%, #7a3010 0%, transparent 55%),
+      radial-gradient(ellipse at 80% 20%, #4a1a05 0%, transparent 55%);
+    display:flex;align-items:center;justify-content:center;padding:2rem 1rem;
+  }
+  .card{
+    background:rgba(60,35,25,0.55);backdrop-filter:blur(16px);
+    border:1px solid rgba(255,255,255,0.08);border-radius:20px;
+    padding:1.5rem;width:100%;max-width:500px;
+  }
+  .header{display:flex;align-items:center;gap:12px;margin-bottom:1.5rem}
+  .logo{
+    width:42px;height:42px;border-radius:10px;background:#e07b30;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:20px;color:#fff;
+  }
+  .title{color:#f0e8e0;font-weight:700;font-size:16px}
+  .sub{color:#a08878;font-size:10px;letter-spacing:2px;margin-top:2px}
+  label{color:#a08878;font-size:10px;letter-spacing:2px;display:block;margin-bottom:6px}
+  input[type=text]{
+    width:100%;background:rgba(255,255,255,0.07);
+    border:1px solid rgba(255,255,255,0.08);border-radius:10px;
+    padding:10px 14px;color:#f0e8e0;font-size:14px;
+    outline:none;font-family:monospace;
+  }
+  .count{color:#a08878;font-size:10px;text-align:right;margin-top:4px}
+  .err{color:#e07060;font-size:11px;margin-top:6px}
+  .btn{
+    width:100%;background:rgba(255,255,255,0.10);
+    border:1px solid rgba(255,255,255,0.08);border-radius:10px;
+    color:#f0e8e0;padding:9px 18px;cursor:pointer;font-size:13px;
+    font-family:monospace;letter-spacing:1px;margin-top:12px;transition:background .2s;
+  }
+  .btn.active{background:rgba(255,165,80,0.35)}
+  .btn:hover{background:rgba(255,255,255,0.15)}
+  .divider{border-top:1px solid rgba(255,255,255,0.08);margin:1.5rem 0}
+  .bc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+  .bc-card{
+    background:rgba(255,255,255,0.06);border-radius:10px;padding:8px;
+    border:1px solid rgba(255,255,255,0.08);
+    display:flex;flex-direction:column;align-items:center;gap:4px;
+  }
+  .bc-num{color:#a08878;font-size:9px;letter-spacing:1px}
+  .bc-code{color:#f0e8e0;font-size:8px;word-break:break-all;text-align:center}
+  .dl-btn{
+    width:100%;background:rgba(224,123,48,0.2);
+    border:1px solid rgba(224,123,48,0.5);border-radius:10px;
+    color:#e07b30;padding:9px 18px;cursor:pointer;font-size:12px;
+    font-family:monospace;letter-spacing:1px;margin-top:12px;
+  }
+  .dl-btn:hover{background:rgba(224,123,48,0.35)}
+  #results{display:none}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <div class="logo">S</div>
+    <div>
+      <div class="title">Sains Reborn</div>
+      <div class="sub">PRIVATE GENERATOR</div>
+    </div>
+  </div>
+
+  <label>PRODUCT BARCODE (4-DIGIT MIDDLE)</label>
+  <input type="text" id="barcodeInput" placeholder="Enter 4-digit product code" maxlength="4"/>
+  <div class="count"><span id="charCount">0</span>/4</div>
+  <div class="err" id="errMsg"></div>
+  <button class="btn" id="genBtn" onclick="generate()">GENERATE 9 BARCODES</button>
+
+  <div id="results">
+    <div class="divider"></div>
+    <label>GENERATED BARCODES (91 + CODE + 1–9 + 000000)</label>
+    <div class="bc-grid" id="bcGrid"></div>
+    <button class="dl-btn" onclick="downloadAll()">↓ DOWNLOAD ALL AS PNG</button>
+  </div>
+</div>
+
+<script>
+const inp = document.getElementById("barcodeInput");
+const countEl = document.getElementById("charCount");
+const errEl = document.getElementById("errMsg");
+const genBtn = document.getElementById("genBtn");
+let generatedBarcodes = [];
+
+  inp.addEventListener("input", () => {
+  inp.value = inp.value.replace(/\D/g,"");
+  countEl.textContent = inp.value.length;
+  genBtn.classList.toggle("active", inp.value.length > 0);
+  document.getElementById("results").style.display = "none";
+  errEl.textContent = "";
+});
+
+function ean13Check(d12) {
+  let s = 0;
+  for (let i = 0; i < 12; i++) s += parseInt(d12[i]) * (i % 2 === 0 ? 1 : 3);
+  return (10 - (s % 10)) % 10;
+}
+
+function buildBarcodes(base) {
+  const res = [];
+  for (let i = 1; i <= 9; i++) {
+    const raw = ("91" + base + i + "000000").slice(0, 12);
+    res.push(raw + ean13Check(raw));
+  }
+  return res;
+}
+
+function encodeEAN13(bc) {
+  const L=["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"];
+  const G=["0100111","0110011","0011011","0100001","0011101","0111001","0000101","0010001","0001001","0010111"];
+  const R=["1110010","1100110","1101100","1000010","1011100","1001110","1010000","1000100","1001000","1110100"];
+  const P=["LLLLLL","LLGLGG","LLGGLG","LLGGGL","LGLLGG","LGGLLG","LGGGLL","LGLGLG","LGLGGL","LGGLGL"];
+  const d = bc.split("").map(Number);
+  const p = P[d[0]];
+  let bits = "101";
+  for (let i = 0; i < 6; i++) bits += (p[i]==="L"?L:G)[d[i+1]];
+  bits += "01010";
+  for (let i = 7; i < 13; i++) bits += R[d[i]];
+  bits += "101";
+  return bits;
+}
+
+function drawBarcode(canvas, bc, w, h) {
+  const ctx = canvas.getContext("2d");
+  canvas.width = w; canvas.height = h;
+  const bits = encodeEAN13(bc);
+  const bw = (w - 20) / bits.length;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < bits.length; i++) {
+    if (bits[i] === "1") {
+      ctx.fillStyle = "#000";
+      ctx.fillRect(10 + i * bw, 4, bw, h - 22);
+    }
+  }
+  ctx.fillStyle = "#000";
+  ctx.font = "10px monospace";
+  ctx.textAlign = "left"; ctx.fillText(bc[0], 1, h - 4);
+  ctx.textAlign = "center";
+  ctx.fillText(bc.slice(1,7), 10 + bw * 27, h - 4);
+  ctx.fillText(bc.slice(7,13), 10 + bw * 69, h - 4);
+}
+
+function generate() {
+  const base = inp.value.replace(/\D/g,"");
+  if (base.length !== 4) { errEl.textContent = "Please enter exactly 4 digits."; return; }
+  errEl.textContent = "";
+  generatedBarcodes = buildBarcodes(base);
+  const grid = document.getElementById("bcGrid");
+  grid.innerHTML = "";
+  generatedBarcodes.forEach((bc, i) => {
+    const card = document.createElement("div");
+    card.className = "bc-card";
+    const num = document.createElement("div");
+    num.className = "bc-num"; num.textContent = "#" + (i+1);
+    const canvas = document.createElement("canvas");
+    drawBarcode(canvas, bc, 140, 60);
+    canvas.style.borderRadius = "6px";
+    const code = document.createElement("div");
+    code.className = "bc-code"; code.textContent = bc;
+    card.append(num, canvas, code);
+    grid.appendChild(card);
+  });
+  document.getElementById("results").style.display = "block";
+}
+
+function downloadAll() {
+  const pad=20, bw=280, bh=90, cols=3;
+  const rows = Math.ceil(generatedBarcodes.length / cols);
+  const sheet = document.createElement("canvas");
+  sheet.width = cols*(bw+pad)+pad;
+  sheet.height = rows*(bh+pad)+pad+30;
+  const ctx = sheet.getContext("2d");
+  ctx.fillStyle = "#1a1210";
+  ctx.fillRect(0, 0, sheet.width, sheet.height);
+  ctx.fillStyle = "#f0e8e0";
+  ctx.font = "bold 14px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("Sains Reborn – Generated Barcodes", sheet.width/2, 20);
+  generatedBarcodes.forEach((bc, idx) => {
+    const tmp = document.createElement("canvas");
+    drawBarcode(tmp, bc, bw, bh);
+    const col = idx%cols, row = Math.floor(idx/cols);
+    const x = pad + col*(bw+pad), y = 30 + pad + row*(bh+pad);
+    ctx.drawImage(tmp, x, y);
+    ctx.fillStyle="#aaa"; ctx.font="9px monospace"; ctx.textAlign="left";
+    ctx.fillText(`#${idx+1}: ${bc}`, x, y+bh+11);
+  });
+  const a = document.createElement("a");
+  a.download = "sains_reborn_barcodes.png";
+  a.href = sheet.toDataURL("image/png");
+  a.click();
+}
+</script>
+</body>
+</html>
